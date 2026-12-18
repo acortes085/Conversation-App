@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ModeBadges } from "@/components/profile/mode-badges";
 import { StarRating } from "@/components/profile/star-rating";
 import { FavoriteButton } from "@/components/favorites/favorite-button";
+import { ProfileSafety } from "@/components/moderation/profile-safety";
 import { StartChatButton } from "@/components/profile/start-chat-button";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import { chatAppLabel, countryName, languageName } from "@/lib/constants";
@@ -31,7 +32,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   const isMe = user.id === id;
   const [a, b] = [user.id, id].sort(); // mismo orden que user_a < user_b
 
-  const [{ data: langs }, { data: reviews }, { data: conv }, { data: fav }] = await Promise.all([
+  const [{ data: langs }, { data: reviews }, { data: conv }, { data: fav }, { data: iBlockedRow }, { data: blockedBetween }] =
+    await Promise.all([
     supabase.from("profile_languages").select("*").eq("profile_id", id),
     supabase
       .from("reviews")
@@ -44,6 +46,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
     isMe
       ? Promise.resolve({ data: null })
       : supabase.from("favorites").select("favorite_id").eq("favorite_id", id).maybeSingle(),
+    isMe
+      ? Promise.resolve({ data: null })
+      : supabase.from("blocks").select("blocked_id").eq("blocked_id", id).maybeSingle(),
+    isMe
+      ? Promise.resolve({ data: false })
+      : supabase.rpc("is_blocked_between", { p_x: user.id, p_y: id }),
   ]);
 
   const languages = (langs ?? []) as ProfileLanguage[];
@@ -51,6 +59,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   const learning = languages.filter((l) => l.kind === "learning");
   const reviewList = (reviews ?? []) as unknown as ReviewRow[];
   const mine = reviewList.find((r) => r.reviewer_id === user.id) ?? null;
+  const iBlocked = !!iBlockedRow;
+  const chatBlocked = iBlocked || blockedBetween === true;
   const canReview = !isMe && !!conv;
   const place = [profile.city, profile.state, countryName(profile.country)].filter(Boolean).join(", ");
   const age = profile.birth_year ? new Date().getFullYear() - profile.birth_year : null;
@@ -87,7 +97,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
               </Button>
             ) : (
               <>
-                <StartChatButton otherId={id} />
+                {!chatBlocked && <StartChatButton otherId={id} />}
                 <FavoriteButton otherId={id} initial={!!fav} variant="full" />
                 {canReview && (
                   <ReviewDialog
@@ -133,6 +143,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
+        {iBlocked && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Has bloqueado a esta persona: no os podéis escribir.
+          </p>
+        )}
+
         {profile.bio && <p className="whitespace-pre-line text-sm leading-relaxed">{profile.bio}</p>}
 
         {profile.interests.length > 0 && (
@@ -140,6 +156,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
             {profile.interests.map((i) => (
               <Badge key={i} variant="outline">{i}</Badge>
             ))}
+          </div>
+        )}
+        {!isMe && (
+          <div className="border-t pt-3">
+            <ProfileSafety userId={id} name={profile.full_name ?? "este usuario"} iBlocked={iBlocked} />
           </div>
         )}
       </section>
