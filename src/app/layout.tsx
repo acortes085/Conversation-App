@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { NativeBridge } from "@/components/native/native-bridge";
 import { RegisterSW } from "@/components/layout/register-sw";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="flex-1">{children}</div>
         <Footer />
         <RegisterSW />
+        <NativeBridge />
         <Toaster richColors position="top-center" />
       </body>
     </html>

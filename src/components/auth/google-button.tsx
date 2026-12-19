@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Browser } from "@capacitor/browser";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { NATIVE_AUTH_REDIRECT, NEXT_STORAGE_KEY, isNativeApp } from "@/lib/native";
 
 export function GoogleButton({ next }: { next?: string }) {
   const [loading, setLoading] = useState(false);
@@ -12,6 +14,26 @@ export function GoogleButton({ next }: { next?: string }) {
   async function signIn() {
     setLoading(true);
     const supabase = createClient();
+
+    // Dentro de la app Android Google bloquea el login en el WebView: se abre el navegador del
+    // sistema y se vuelve a la app con un enlace profundo (ver NativeBridge).
+    if (isNativeApp()) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: NATIVE_AUTH_REDIRECT, skipBrowserRedirect: true },
+      });
+      if (error || !data.url) {
+        toast.error("No se pudo iniciar sesión con Google. Inténtalo de nuevo.");
+        setLoading(false);
+        return;
+      }
+      if (next) localStorage.setItem(NEXT_STORAGE_KEY, next);
+      else localStorage.removeItem(NEXT_STORAGE_KEY);
+      await Browser.open({ url: data.url });
+      setLoading(false);
+      return;
+    }
+
     const query = next ? `?next=${encodeURIComponent(next)}` : "";
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
